@@ -9,6 +9,27 @@ export const RECIPE_SORTS: Array<{ sort: RecipeSort; label: string }> = [
   { sort: 'oudste', label: 'Oudste eerst' },
 ];
 
+const SORT_KEY = 'recipeSort';
+
+/** The order last chosen in this browser, so the library and a recipe's page keep it. */
+export function storedRecipeSort(): RecipeSort {
+  try {
+    const value = localStorage.getItem(SORT_KEY);
+    return RECIPE_SORTS.some((s) => s.sort === value) ? value as RecipeSort : 'gepland';
+  } catch {
+    return 'gepland'; // storage blocked (private mode, an iframe)
+  }
+}
+
+export function storeRecipeSort(sort: RecipeSort) {
+  try {
+    if (sort === 'gepland') localStorage.removeItem(SORT_KEY);
+    else localStorage.setItem(SORT_KEY, sort);
+  } catch {
+    // Not remembered, but still used on this page
+  }
+}
+
 /** The number of ingredient lines in a recipe. */
 export function ingredientCount(recipe: Pick<Recipe, 'recipe_data'>): number {
   const data = safeJsonParse<Partial<RecipeData>>(recipe.recipe_data, {});
