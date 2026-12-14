@@ -9,6 +9,7 @@ import { recipeImageUrl } from '../lib/mealImages';
 import VegetableChip from '../components/VegetableChip';
 import MealChip from '../components/MealChip';
 import { CARBS_BASE } from '../lib/vegetables';
+import { sortRecipes, storedRecipeSort } from '../lib/recipeList';
 
 const STATUS_LABEL: Record<RecipeStatus, string> = {
   goedgekeurd: 'Goedgekeurd',
@@ -95,8 +96,9 @@ export default function LibraryRecipe() {
   const { id } = useParams();
   const navigate = useNavigate();
   const change = (useLocation().state as ReviewState | null)?.change;
-  // The recipe and the ids of the recipes with its status (in library order,
-  // where "next" comes from) load together: neither is usable without the other
+  // The recipe and the ids of the recipes with its status (in the order the
+  // library shows them, where "next" comes from) load together: neither is
+  // usable without the other
   const [loaded, setLoaded] = useState<{ recipe: Recipe; queue: number[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -112,7 +114,7 @@ export default function LibraryRecipe() {
       try {
         const recipe = await api.getRecipe(Number(id));
         const { recipes } = await api.getRecipes({ status: recipe.status });
-        if (current) setLoaded({ recipe, queue: recipes.map((r) => r.id) });
+        if (current) setLoaded({ recipe, queue: sortRecipes(recipes, storedRecipeSort()).map((r) => r.id) });
       } catch (err) {
         if (current) setError((err as Error).message);
       }

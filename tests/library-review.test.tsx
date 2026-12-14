@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import type { Recipe, RecipeStatus } from '../client/src/lib/api';
@@ -79,6 +79,34 @@ describe('reviewing recipes one after another', () => {
   it('shows the position among recipes with the same status', async () => {
     renderAt('/recepten/2');
     expect(await screen.findByText(/2 van 3/)).toBeInTheDocument();
+  });
+
+  describe('in the order last chosen in the library', () => {
+    // Added Linzensoep last, then Stamppot, then Erwtensoep: newest first is 1, 3, 2
+    const added: Record<number, string> = { 1: '2026-12-03 10:00:00', 2: '2026-12-01 10:00:00', 3: '2026-12-02 10:00:00' };
+    beforeEach(() => {
+      localStorage.setItem('recipeSort', 'nieuwste');
+      api.getRecipe.mockImplementation(async (id: number) => ({ ...recipe(id), created_at: added[id] }));
+      api.getRecipes.mockImplementation(async ({ status }: { status: RecipeStatus }) => ({
+        recipes: [1, 2, 3].filter((id) => statuses[id] === status).map((id) => ({ ...recipe(id), created_at: added[id] })),
+        counts: {},
+      }));
+    });
+    afterEach(() => localStorage.clear());
+
+    it('counts the position in that order', async () => {
+      renderAt('/recepten/3');
+      expect(await screen.findByText(/2 van 3/)).toBeInTheDocument();
+    });
+
+    it('moves on to the next one in that order', async () => {
+      renderAt('/recepten/3');
+      fireEvent.click((await screen.findAllByRole('button', { name: /Goedkeuren/ }))[0]);
+      await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/recepten/2'));
+
+      fireEvent.click((await screen.findAllByRole('button', { name: /Goedkeuren/ }))[0]);
+      await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/recepten/1'));
+    });
   });
 
   it('moves on to the next concept after approving, with a way to undo', async () => {

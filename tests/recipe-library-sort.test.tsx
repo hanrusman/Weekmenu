@@ -39,6 +39,7 @@ const shown = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.te
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
   api.getRecipes.mockResolvedValue({ recipes: library, counts: { concept: 0, goedgekeurd: 4, archief: 0 } });
 });
 
@@ -68,6 +69,29 @@ describe('library sorting and ingredient filter', () => {
 
     fireEvent.change(screen.getByLabelText('Sorteer'), { target: { value: 'oudste' } });
     expect(shown()).toEqual(['Linzensoep', 'Stamppot', 'Curry', 'Pasta pesto']);
+  });
+
+  it('remembers the chosen order in this browser, and forgets it back on the default', async () => {
+    const { unmount } = render(<MemoryRouter initialEntries={['/recepten']}><RecipeLibrary /></MemoryRouter>);
+    await screen.findByText('Stamppot');
+    fireEvent.change(screen.getByLabelText('Sorteer'), { target: { value: 'oudste' } });
+    expect(localStorage.getItem('recipeSort')).toBe('oudste');
+    unmount();
+
+    render(<MemoryRouter initialEntries={['/recepten']}><RecipeLibrary /></MemoryRouter>);
+    await screen.findByText('Stamppot');
+    expect((screen.getByLabelText('Sorteer') as HTMLSelectElement).value).toBe('oudste');
+    expect(shown()).toEqual(['Linzensoep', 'Stamppot', 'Curry', 'Pasta pesto']);
+
+    fireEvent.change(screen.getByLabelText('Sorteer'), { target: { value: 'gepland' } });
+    expect(localStorage.getItem('recipeSort')).toBeNull();
+  });
+
+  it('ignores a stored order it does not know', async () => {
+    localStorage.setItem('recipeSort', 'alfabetisch');
+    render(<MemoryRouter initialEntries={['/recepten']}><RecipeLibrary /></MemoryRouter>);
+    await screen.findByText('Stamppot');
+    expect((screen.getByLabelText('Sorteer') as HTMLSelectElement).value).toBe('gepland');
   });
 
   it('shows only recipes with at most the chosen number of ingredients', async () => {

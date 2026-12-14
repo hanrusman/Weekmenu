@@ -10,7 +10,7 @@ import MealChip from '../components/MealChip';
 import { tooFewVegetables } from '../lib/vegetables';
 import { Course, COURSE_LABELS, COURSES, incompleteMeal } from '../lib/courses';
 import { StarAverage } from '../components/Stars';
-import { RECIPE_SORTS, RecipeSort, ingredientCount, sortRecipes } from '../lib/recipeList';
+import { RECIPE_SORTS, RecipeSort, ingredientCount, sortRecipes, storeRecipeSort, storedRecipeSort } from '../lib/recipeList';
 
 /** A kind of dish to filter on, or recipes whose kind is not known yet. */
 type CourseFilter = Course | 'onbekend';
@@ -31,7 +31,7 @@ export default function RecipeLibrary() {
   const [onlyFewVegetables, setOnlyFewVegetables] = useState(false);
   const [onlyIncomplete, setOnlyIncomplete] = useState(false);
   const [course, setCourse] = useState<CourseFilter | null>(null);
-  const [sort, setSort] = useState<RecipeSort>('gepland');
+  const [sort, setSort] = useState<RecipeSort>(storedRecipeSort);
   // At most this many ingredients; null shows every recipe
   const [maxIngredients, setMaxIngredients] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -150,7 +150,11 @@ export default function RecipeLibrary() {
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm mb-4">
           <label className="flex items-center gap-2">
             <span className="text-muted">Sorteer</span>
-            <select value={sort} onChange={(e) => setSort(e.target.value as RecipeSort)}
+            <select value={sort} onChange={(e) => {
+                const value = e.target.value as RecipeSort;
+                setSort(value);
+                storeRecipeSort(value);
+              }}
               className="px-3 py-1.5 border border-line rounded-full bg-surface text-sm font-bold focus:outline-none focus:ring-2 focus:ring-warmth-400">
               {RECIPE_SORTS.map((s) => <option key={s.sort} value={s.sort}>{s.label}</option>)}
             </select>
