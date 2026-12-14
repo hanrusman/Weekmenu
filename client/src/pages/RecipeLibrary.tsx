@@ -10,6 +10,7 @@ import MealChip from '../components/MealChip';
 import { tooFewVegetables } from '../lib/vegetables';
 import { Course, COURSE_LABELS, COURSES, incompleteMeal } from '../lib/courses';
 import { StarAverage } from '../components/Stars';
+import { RECIPE_SORTS, RecipeSort, ingredientCount, sortRecipes } from '../lib/recipeList';
 
 /** A kind of dish to filter on, or recipes whose kind is not known yet. */
 type CourseFilter = Course | 'onbekend';
@@ -30,6 +31,9 @@ export default function RecipeLibrary() {
   const [onlyFewVegetables, setOnlyFewVegetables] = useState(false);
   const [onlyIncomplete, setOnlyIncomplete] = useState(false);
   const [course, setCourse] = useState<CourseFilter | null>(null);
+  const [sort, setSort] = useState<RecipeSort>('gepland');
+  // At most this many ingredients; null shows every recipe
+  const [maxIngredients, setMaxIngredients] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,21 +55,31 @@ export default function RecipeLibrary() {
       .finally(() => setLoading(false));
   }, [status]);
 
+  const ingredients = useMemo(() => new Map(recipes.map((r) => [r.id, ingredientCount(r)])), [recipes]);
+  // The slider runs over the ingredient counts in this tab
+  const counted = [...ingredients.values()];
+  const fewestIngredients = counted.length ? Math.min(...counted) : 0;
+  const mostIngredients = counted.length ? Math.max(...counted) : 0;
+  const ingredientLimit = maxIngredients !== null && maxIngredients < mostIngredients
+    ? Math.max(maxIngredients, fewestIngredients)
+    : null;
+
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return recipes
+    return sortRecipes(recipes
       .filter((r) => !q || r.name.toLowerCase().includes(q))
       .filter((r) => !course || (r.course ?? 'onbekend') === course)
+      .filter((r) => ingredientLimit === null || (ingredients.get(r.id) ?? 0) <= ingredientLimit)
       .filter((r) => !onlyFewVegetables || tooFewVegetables(r))
-      .filter((r) => !onlyIncomplete || incompleteMeal(r));
-  }, [recipes, search, course, onlyFewVegetables, onlyIncomplete]);
+      .filter((r) => !onlyIncomplete || incompleteMeal(r)), sort);
+  }, [recipes, search, course, ingredients, ingredientLimit, onlyFewVegetables, onlyIncomplete, sort]);
   const fewVegetables = recipes.filter(tooFewVegetables).length;
   const incomplete = recipes.filter(incompleteMeal).length;
   // The kinds present in this tab, in a fixed order
   const courses = ([...COURSES, 'onbekend'] as CourseFilter[])
     .map((c) => ({ course: c, count: recipes.filter((r) => (r.course ?? 'onbekend') === c).length }))
     .filter((c) => c.count > 0);
-  const filtered = Boolean(search || course || onlyFewVegetables || onlyIncomplete);
+  const filtered = Boolean(search || course || ingredientLimit !== null || onlyFewVegetables || onlyIncomplete);
 
   const tab = TABS.find((t) => t.status === status)!;
 
@@ -129,6 +143,35 @@ export default function RecipeLibrary() {
               <span className="ml-1 opacity-70">{c.count}</span>
             </button>
           ))}
+        </div>
+      )}
+
+      {recipes.length > 1 && (
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm mb-4">
+          <label className="flex items-center gap-2">
+            <span className="text-muted">Sorteer</span>
+            <select value={sort} onChange={(e) => setSort(e.target.value as RecipeSort)}
+              className="px-3 py-1.5 border border-line rounded-full bg-surface text-sm font-bold focus:outline-none focus:ring-2 focus:ring-warmth-400">
+              {RECIPE_SORTS.map((s) => <option key={s.sort} value={s.sort}>{s.label}</option>)}
+            </select>
+          </label>
+          {mostIngredients > fewestIngredients && (
+            <label className="flex items-center gap-3 flex-1 min-w-[14rem]">
+              <span className="text-muted whitespace-nowrap">Ingrediënten</span>
+              <input type="range" min={fewestIngredients} max={mostIngredients} step={1}
+                value={ingredientLimit ?? mostIngredients}
+                onChange={(e) => {
+                  const value = Number(e.target.value);
+                  setMaxIngredients(value >= mostIngredients ? null : value);
+                }}
+                aria-label="Maximaal aantal ingrediënten"
+                aria-valuetext={ingredientLimit === null ? 'Alle' : `Hoogstens ${ingredientLimit}`}
+                className="flex-1 accent-brand" />
+              <span className="font-bold whitespace-nowrap w-20 text-right">
+                {ingredientLimit === null ? 'alle' : `≤ ${ingredientLimit}`}
+              </span>
+            </label>
+          )}
         </div>
       )}
 
