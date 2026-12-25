@@ -242,10 +242,19 @@ export async function readAhCart(expectedId?: string): Promise<AhCart> {
     modifiable: flags.every(f => f.modifiable !== false && f.transactionCompleted !== true) };
 }
 
+// REOPENED: a placed (subscription) order that the user is changing again in the AH app.
+const WRITABLE_STATES = new Set(['OPEN', 'REOPENED']);
+
 export function requireWritableAhCart(cart: AhCart) {
-  if (!cart.modifiable || cart.states.some(state => state !== 'OPEN') ||
-    cart.closingTimes.some(time => Date.parse(time) <= Date.now()))
-    throw new AhStateError('Deze AH-bestelling is al gesloten of afgerond, of de sluitingstijd is voorbij. Open een wijzigbaar winkelmandje in de AH-app. Er is niets toegevoegd.');
+  const expired = cart.closingTimes.some(time => Date.parse(time) <= Date.now());
+  const blocking = cart.states.filter(state => !WRITABLE_STATES.has(state));
+  if (!expired && blocking.length && blocking.every(state => state === 'SUBMITTED'))
+    throw new AhStateError('Deze AH-bestelling is al geplaatst. Kies in de AH-app eerst voor het wijzigen van de bestelling en probeer het daarna opnieuw. Er is niets toegevoegd.');
+  if (expired || blocking.length || !cart.modifiable) {
+    // Name only a plain status code, so an unexpected AH status can be recognised without exposing raw answers.
+    const status = blocking.find(state => /^[A-Z_]{1,30}$/.test(state));
+    throw new AhStateError(`Deze AH-bestelling is al gesloten of afgerond, of de sluitingstijd is voorbij${status ? ` (status ${status})` : ''}. Open een wijzigbaar winkelmandje in de AH-app. Er is niets toegevoegd.`);
+  }
 }
 
 /** PUT sets absolute quantities, never increments. Pin the write to the order that supplied the baseline. */
