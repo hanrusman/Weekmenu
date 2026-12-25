@@ -278,6 +278,34 @@ describe('AH active order guards', () => {
     await expect(ah.addToAhCart(m, 'request-closed', [line(id)])).rejects.toThrow('gesloten of afgerond');
     expect(writes).toHaveLength(0);
   });
+  it.each([['REOPENED', 'REOPENED'], ['OPEN', 'REOPENED'], ['REOPENED', 'OPEN']])('adds to a reopened subscription order (summary %s, details %s)', async (state, orderState) => {
+    const m = menu(); const id = item(m); summaryExtra = { state }; orderExtra = { orderState }; cart.set('123', 1);
+    expect(await ah.addToAhCart(m, 'request-reopened', [line(id)])).toEqual({ added: 1 });
+    expect(cart.get('123')).toBe(3); expect(checked(id)).toBe(1);
+  });
+  it.each([{ closingTime: '2020-01-01T12:00:00Z' }, { modifiable: false }, { transactionCompleted: true }])('keeps the other checks for a reopened order: %j', async extra => {
+    const m = menu(); const id = item(m); summaryExtra = { state: 'REOPENED' }; orderExtra = { orderState: 'REOPENED', ...extra };
+    await expect(ah.addToAhCart(m, 'request-reopened', [line(id)])).rejects.toThrow('gesloten of afgerond');
+    expect(writes).toHaveLength(0); expect(checked(id)).toBe(0);
+  });
+  it('asks to change a submitted order in the AH app first, and works once that is done', async () => {
+    const m = menu(); const id = item(m); summaryExtra = { state: 'SUBMITTED' }; orderExtra = { orderState: 'SUBMITTED', modifiable: false };
+    await expect(ah.addToAhCart(m, 'request-submitted', [line(id)])).rejects.toThrow('al geplaatst');
+    expect(writes).toHaveLength(0); expect(checked(id)).toBe(0); expect(ah.unfinishedAh()).toHaveLength(0);
+    summaryExtra = { state: 'REOPENED' }; orderExtra = { orderState: 'REOPENED' };
+    expect(await ah.addToAhCart(m, 'request-submitted', [line(id)])).toEqual({ added: 1 });
+  });
+  it('reports a submitted order past its closing time as closed', async () => {
+    const m = menu(); const id = item(m); orderExtra = { orderState: 'SUBMITTED', closingTime: '2020-01-01T12:00:00Z' };
+    await expect(ah.addToAhCart(m, 'request-late', [line(id)])).rejects.toThrow('gesloten of afgerond');
+  });
+  it('names an unexpected status code, but no other upstream text', async () => {
+    const m = menu(); const id = item(m); orderExtra = { orderState: 'IN_PREPARATION' };
+    await expect(ah.addToAhCart(m, 'request-unknown', [line(id)])).rejects.toThrow('(status IN_PREPARATION)');
+    orderExtra = { orderState: 'secret upstream text' };
+    await expect(ah.addToAhCart(m, 'request-unknown', [line(id)])).rejects.not.toThrow('secret');
+    expect(writes).toHaveLength(0);
+  });
   it.each([{ closingTime: 'not-a-date' }, { orderId: 999 }])('rejects unreliable order details: %j', async extra => {
     const m = menu(); const id = item(m); orderExtra = extra;
     await expect(ah.addToAhCart(m, 'request-invalid', [line(id)])).rejects.toThrow('niet betrouwbaar');

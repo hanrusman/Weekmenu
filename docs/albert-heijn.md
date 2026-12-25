@@ -27,6 +27,8 @@ Weekmenu leest eerst het bestelnummer, de bestelstatus, de sluitingstijd en de b
 
 Zonder actieve bestelling vraagt Weekmenu eerst een mandje te openen in de AH-app. Een gesloten of afgeronde bestelling, een verstreken sluitingstijd of een onbekende status wordt niet gewijzigd. Een nog niet ingeplande open bestelling hoeft geen sluitingstijd te hebben. Weekmenu heropent of bevestigt geen bestellingen.
 
+Bij een bezorgabonnement zet AH de bestelling vooraf klaar (`SUBMITTED`). Kies dan eerst in de AH-app voor het wijzigen van de bestelling; daarna is de status `REOPENED` en kan Weekmenu tot de sluitingstijd producten toevoegen. Bevestig de gewijzigde bestelling daarna zelf bij AH. Deze statusnamen komen uit de bestelgegevens op ah.nl; of de mobiele API dezelfde namen gebruikt, moet de eerste live test uitwijzen. Een onbekende status wordt geweigerd en staat in de foutmelding.
+
 Bij een onvolledige poging kies je **Afronden** (eerst controleren, dan alleen ontbrekende eindstanden schrijven) of **Afbreken** (alleen controleren, niets meer toevoegen). Na afbreken blijven niet volledig bevestigde boodschappen open. Als daarvoor al enkele verpakkingen in het AH-winkelmandje staan, meldt Weekmenu die: pas de aantallen aan voordat je opnieuw toevoegt. Afbreken verwijdert geen producten bij AH.
 
 Een herstelpoging hoort bij hetzelfde AH-account én hetzelfde bestelnummer. Als inmiddels een andere bestelling actief is, wordt die niet gewijzigd of gebruikt om boodschappen af te vinken. Je kunt de oude poging afbreken; Weekmenu meldt dan dat je de eerdere bestelling zelf in de AH-app moet controleren.
